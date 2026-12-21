@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kimi Sessions Viewer v1.01 (read-only)</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+            background: #0a0a0a;
+            color: #e4e4e7;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: #0f0f0f;
+        }
+        .toolbar {
+            background: #1e1e1e;
+            border-bottom: 1px solid #2c2c2c;
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1rem;
+            flex-shrink: 0;
+            min-height: 4rem;
+        }
+        .toolbar h1 {
+            font-size: 1.25rem;
+            font-weight: 500;
+            background: linear-gradient(135deg, #7c6cff, #4a3fd8);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin-right: 0.5rem;
+        }
+        .help-btn {
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            color: #7c6cff;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .help-btn:hover {
+            background: #3a3a3a;
+            border-color: #7c6cff;
+            transform: scale(1.05);
+        }
+        .file-label, .dir-label {
+            background: #2c2c2c;
+            padding: 0.4rem 0.9rem;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            border: 1px solid #3a3a3a;
+            color: #e4e4e7;
+            white-space: nowrap;
+        }
+        .file-label:hover, .dir-label:hover {
+            background: #3a3a3a;
+            border-color: #7c6cff;
+        }
+        .file-label input, .dir-label input { display: none; }
+        .global-search-box {
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 20px;
+            padding: 0.4rem 0.9rem;
+            color: #fff;
+            font-size: 0.85rem;
+            outline: none;
+            flex: 1;
+            min-width: 150px;
+            max-width: 400px;
+        }
+        .global-search-box:focus { border-color: #7c6cff; background: #1f1f1f; }
+        .stats { font-size: 0.8rem; color: #9ca3af; white-space: nowrap; }
+        .toggle-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.75rem;
+            color: #9ca3af;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
+        .toggle-wrap input { accent-color: #7c6cff; cursor: pointer; }
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0.2s, opacity 0.2s;
+        }
+        .modal-overlay.active { visibility: visible; opacity: 1; }
+        .modal {
+            background: #1e1e1e;
+            border-radius: 1rem;
+            max-width: 90vw;
+            width: 580px;
+            max-height: 85vh;
+            overflow-y: auto;
+            border: 1px solid #3a3a3a;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5);
+            padding: 1.5rem;
+        }
+        .modal h2 {
+            color: #7c6cff;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal h2 button {
+            background: none; border: none; color: #9ca3af;
+            font-size: 1.5rem; cursor: pointer; line-height: 1;
+        }
+        .modal h2 button:hover { color: #f0f0f0; }
+        .modal ol, .modal p { margin: 1rem 0; line-height: 1.5; }
+        .modal li { margin-bottom: 0.75rem; margin-left: 1.5rem; }
+        .modal code {
+            background: #2a2a2a;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+        .modal .note {
+            background: #2a2a2a;
+            border-left: 3px solid #7c6cff;
+            padding: 0.75rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-size: 0.85rem;
+        }
+        .main-view {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            gap: 1px;
+            background: #1e1e1e;
+        }
+        .sessions-panel {
+            width: 30%;
+            min-width: 260px;
+            background: #121212;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-right: 1px solid #262626;
+        }
+        .panel-header {
+            padding: 0.8rem 1rem;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #9ca3af;
+            border-bottom: 1px solid #262626;
+            background: #0e0e0e;
+            height: 4rem;
+            display: flex;
+            align-items: center;
+        }
+        .sessions-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .session-item {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #262626;
+            cursor: pointer;
+            background: #121212;
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+        .session-item:hover { background: #1e1e1e; }
+        .session-item.active {
+            background: #1e1c2e;
+            border-left: 3px solid #7c6cff;
+        }
+        .session-index {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #7c6cff;
+            background: #1e1c2e;
+            min-width: 2.2rem;
+            text-align: right;
+            padding-right: 0.25rem;
+            border-radius: 4px;
+        }
+        .session-info { flex: 1; overflow: hidden; }
+        .session-title {
+            font-weight: 500;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #f0f0f0;
+        }
+        .session-preview {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .session-date {
+            font-size: 0.7rem;
+            color: #6b7280;
+            margin-top: 0.2rem;
+        }
+        .session-workdir {
+            font-size: 0.7rem;
+            color: #565f6e;
+            font-family: monospace;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .messages-panel {
+            flex: 1;
+            background: #0f0f0f;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .messages-header {
+            background: #0e0e0e;
+            border-bottom: 1px solid #262626;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.5rem 1rem;
+            min-height: 4rem;
+            overflow-x: auto;
+            overflow-y: hidden;
+            flex-wrap: nowrap;
+        }
+        .session-title-display {
+            font-weight: 500;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .nav-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+        .nav-buttons {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: nowrap;
+        }
+        .nav-btn, .copy-btn, .copy-all-btn {
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            color: #e4e4e7;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.3rem;
+            white-space: nowrap;
+            height: 2rem;
+        }
+        .nav-btn:hover:not(:disabled), .copy-btn:hover, .copy-all-btn:hover {
+            background: #3a3a3a;
+            border-color: #7c6cff;
+        }
+        .nav-btn:disabled, .copy-btn:disabled, .copy-all-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .message-position {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            background: #1a1a1a;
+            padding: 0 0.6rem;
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            height: 2rem;
+        }
+        .chat-search-area {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: #1a1a1a;
+            padding: 0 0.5rem;
+            border-radius: 8px;
+            border: 1px solid #2c2c2c;
+            flex-shrink: 0;
+            height: 2rem;
+        }
+        .chat-search-input {
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 20px;
+            padding: 0.25rem 0.6rem;
+            color: #fff;
+            font-size: 0.75rem;
+            outline: none;
+            width: 150px;
+            height: 1.75rem;
+        }
+        .chat-search-input:focus { border-color: #7c6cff; background: #1f1f1f; }
+        .chat-search-btn {
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            color: #e4e4e7;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.7rem;
+            white-space: nowrap;
+            height: 1.75rem;
+        }
+        .chat-search-btn:hover:not(:disabled) { background: #3a3a3a; border-color: #7c6cff; }
+        .chat-search-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .chat-search-stats { font-size: 0.7rem; color: #9ca3af; white-space: nowrap; }
+        .messages-container {
+            flex: 1;
+            padding: 1rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            overflow-y: auto;
+        }
+        .message {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            max-width: 100%;
+        }
+        .message.user { align-items: flex-end; align-self: flex-end; max-width: 90%; }
+        .message.assistant { align-items: flex-start; align-self: flex-start; max-width: 100%; width: 100%; }
+        .message.system-ish { align-items: center; align-self: center; max-width: 100%; width: 100%; }
+        .message-role {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 0.2rem;
+            cursor: pointer;
+            display: inline-block;
+            padding: 0.15rem 0.4rem;
+            border-radius: 12px;
+            background: #2a2a2a;
+        }
+        .message-role:hover { background: #3a3a3a; }
+        .message.user .message-role { color: #d97706; }
+        .message.assistant .message-role { color: #7c6cff; }
+        .message.system-ish .message-role { color: #6b7280; }
+        .message-content {
+            background: #1e1e1e;
+            padding: 0.7rem 1rem;
+            border-radius: 18px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-width: 100%;
+        }
+        .message.user .message-content {
+            background: #2a2a2a;
+            border-bottom-right-radius: 4px;
+        }
+        .message.assistant .message-content {
+            background: #1a1a1a;
+            border-bottom-left-radius: 4px;
+        }
+        .message.system-ish .message-content {
+            background: #14141a;
+            border: 1px dashed #2c2c3a;
+            border-radius: 10px;
+            font-size: 0.78rem;
+            color: #8b8b9e;
+        }
+        .think-block, .tool-block {
+            background: #16161c;
+            border: 1px solid #26263a;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            max-width: 100%;
+            width: 100%;
+        }
+        .think-block summary, .tool-block summary {
+            cursor: pointer;
+            padding: 0.4rem 0.8rem;
+            color: #8b8b9e;
+            user-select: none;
+            font-size: 0.75rem;
+        }
+        .think-block summary:hover, .tool-block summary:hover { color: #b8b8cc; }
+        .think-block .block-body, .tool-block .block-body {
+            padding: 0.5rem 0.8rem;
+            border-top: 1px solid #26263a;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: monospace;
+            font-size: 0.75rem;
+            color: #a0a0b8;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .tool-block .tool-name {
+            color: #7c6cff;
+            font-weight: 600;
+        }
+        .tool-block.error { border-color: #5a2a2a; }
+        .tool-block.error .tool-name { color: #ef4444; }
+        .search-highlight { background-color: #f59e0b; color: #000; border-radius: 2px; padding: 0 1px; }
+        .search-highlight.current { background-color: #7c6cff; color: #fff; outline: 2px solid #7c6cff; }
+        .message.highlight { animation: highlight-pulse 0.6s ease-out; }
+        @keyframes highlight-pulse {
+            0% { filter: brightness(1); transform: scale(1); }
+            50% { filter: brightness(1.3); transform: scale(1.01); }
+            100% { filter: brightness(1); transform: scale(1); }
+        }
+        .empty-state {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #6b7280;
+            font-style: italic;
+            text-align: center;
+            padding: 2rem;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 10px; }
+        .messages-header::-webkit-scrollbar { height: 4px; }
+        @media (max-width: 900px) {
+            .sessions-panel { width: 35%; min-width: 220px; }
+        }
+        @media (max-width: 700px) {
+            .sessions-panel { width: 45%; min-width: 200px; }
+            .global-search-box { max-width: none; }
+            .messages-header { padding: 0.5rem; gap: 0.5rem; }
+        }
+
+        /* ---------- Author block in help modal ---------- */
+        .author-block {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(124, 108, 255, 0.12);
+            border: 1px solid rgba(124, 108, 255, 0.3);
+            border-radius: 12px;
+            padding: 0.9rem 1rem;
+            margin-top: 0.5rem;
+        }
+        .author-block .author-logo {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #2090fe;
+            flex-shrink: 0;
+        }
+        .author-block .author-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            font-size: 0.85rem;
+            color: #d1d5db;
+        }
+        .author-block .author-info a {
+            color: #7c6cff;
+            text-decoration: none;
+        }
+        .author-block .author-info a:hover { text-decoration: underline; }
+        .author-block .author-name {
+            font-weight: 600;
+            color: #fff;
+        }
+        .author-block .author-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem 0.7rem;
+            align-items: center;
+        }
+        .author-block .author-sep { color: #6b7280; }
+
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="toolbar">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-right: auto;">
+            <h1>🌙 Kimi Sessions Viewer v1.01 <span style="font-size:0.7rem;color:#6b7280;-webkit-text-fill-color:#6b7280;">(read-only)</span></h1>
+            <button class="help-btn" id="helpButton" title="How to use">?</button>
+        </div>
+        <label class="dir-label" id="dirLabel" title="Pick your ~/.kimi-code folder">
+            📂 Load ~/.kimi-code folder
+            <input type="file" id="dirInput" webkitdirectory>
+        </label>
+        <button class="file-label" id="reloadLastBtn" style="display:none;" title="Reload the previously opened folder">🔁 Reload last folder</button>
+        <label class="file-label" title="Load one or more wire.jsonl / state.json / session_index.jsonl files">
+            📄 Load files
+            <input type="file" id="filesInput" multiple accept=".jsonl,.json">
+        </label>
+        <label class="toggle-wrap" title="Show injected/system-reminder messages and thinking blocks">
+            <input type="checkbox" id="showSystemToggle"> show system
+        </label>
+        <label class="toggle-wrap" title="Show tool calls and results">
+            <input type="checkbox" id="showToolsToggle" checked> show tools
+        </label>
+        <input type="text" id="globalSearchInput" class="global-search-box" placeholder="🔍 Search across ALL sessions...">
+        <div id="stats" class="stats">Nothing loaded</div>
+    </div>
+    <div class="main-view">
+        <div class="sessions-panel">
+            <div class="panel-header">📋 SESSIONS (newest first)</div>
+            <div id="sessionsList" class="sessions-list"></div>
+        </div>
+        <div class="messages-panel">
+            <div class="messages-header">
+                <div class="nav-controls">
+                    <div class="nav-buttons">
+                        <button class="nav-btn" id="topMsgBtn" title="First message">⤒ Top</button>
+                        <button class="nav-btn" id="prevMsgBtn" disabled>↑ Prev</button>
+                        <span class="message-position" id="msgCounter">-/-</span>
+                        <button class="nav-btn" id="nextMsgBtn" disabled>↓ Next</button>
+                        <button class="nav-btn" id="bottomMsgBtn" title="Last message">⤓ Bottom</button>
+                        <button class="copy-btn" id="copyMsgBtn" title="Copy current message">📋 Copy Msg</button>
+                        <button class="copy-all-btn" id="copyAllBtn" title="Copy entire session transcript">📚 Copy All</button>
+                    </div>
+                    <div class="chat-search-area">
+                        <input type="text" id="chatSearchInput" class="chat-search-input" placeholder="🔎 Case-sensitive (min 3)...">
+                        <button class="chat-search-btn" id="chatSearchPrevBtn" disabled>←</button>
+                        <span class="chat-search-stats" id="chatSearchStats">0/0</span>
+                        <button class="chat-search-btn" id="chatSearchNextBtn" disabled>→</button>
+                        <button class="chat-search-btn" id="chatSearchClearBtn" title="Clear search">✕</button>
+                    </div>
+                </div>
+                <div class="session-title-display" id="selectedSessionTitle">Select a session</div>
+            </div>
+            <div id="messagesContainer" class="messages-container">
+                <div class="empty-state">Load your <b>~/.kimi-code</b> folder (or session files) to browse local Kimi CLI sessions.<br><br>💡 Nothing leaves your machine — all parsing happens in this page.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="helpModal" class="modal-overlay">
+    <div class="modal">
+        <h2>📖 How to Use This Viewer
+            <button id="closeModalBtn">&times;</button>
+        </h2>
+        <p><strong>What it is:</strong> a fully local, read-only browser for Kimi Code CLI sessions stored on this machine. Nothing is uploaded anywhere.</p>
+        <ol>
+            <li><strong>Load your sessions</strong>
+                <ul>
+                    <li>Click <strong>📂 Load ~/.kimi-code folder</strong> and pick your <code>~/.kimi-code</code> directory. The viewer reads <code>session_index.jsonl</code>, every session's <code>state.json</code> and <code>agents/*/wire.jsonl</code>.</li>
+                    <li>Alternatively, use <strong>📄 Load files</strong> to open one or more <code>wire.jsonl</code> files manually.</li>
+                </ul>
+            </li>
+            <li><strong>Navigate</strong>
+                <ul>
+                    <li><strong>Session list</strong> — click a session to view its transcript (user prompts, assistant replies, thinking, tool calls).</li>
+                    <li><strong>Global search</strong> — searches titles and content of all loaded sessions.</li>
+                    <li><strong>In-chat search</strong> — highlights matches inside the current session (case-sensitive, min 3 chars).</li>
+                    <li><strong>Top / Prev / Next / Bottom</strong> buttons or ↑ ↓ keys jump between messages.</li>
+                    <li><strong>📋 Copy Msg / 📚 Copy All</strong> — copy a single message or the whole transcript as text.</li>
+                    <li><strong>🔗 Bookmarkable URLs</strong> — the address bar updates with <code>?session=&lt;id&gt;&message=N</code> so you can share or reload an exact session and message.</li>
+                </ul>
+            </li>
+            <li><strong>Filters</strong>
+                <ul>
+                    <li><strong>show system</strong> — reveals injected system-reminders and hidden context messages.</li>
+                    <li><strong>show tools</strong> — toggles tool call / tool result blocks (collapsed by default, click to expand).</li>
+                </ul>
+            </li>
+        </ol>
+        <div class="note">
+            ⚡ <strong>Zero-click auto-load:</strong> if this HTML file (or a symlink to it) sits inside <code>~/.kimi-code</code>, the viewer loads all sessions automatically on open via relative paths — no folder picker needed. Works in Firefox (which allows a local page to read files in its own directory tree). Open it as <code>file:///home/user/.kimi-code/kimi-sessions-viewer.html</code>.
+        </div>
+        <div class="note">
+            💡 <strong>Remembers your data:</strong> after you load a folder once, the viewer stores a snapshot of the session files in IndexedDB and restores it automatically on the next visit or browser restart (same technique as the DeepSeek Archive Viewer). Click 📂 again anytime to refresh the snapshot with newer sessions.
+        </div>
+        <div class="note">
+            💡 <strong>Read-only by design:</strong> this viewer never modifies your session files. Editing files inside <code>~/.kimi-code/sessions/</code> can break session restore in the CLI.
+        </div>
+        <div class="note">
+            🔒 <strong>Privacy:</strong> all parsing happens in your browser via the File API; no network requests are made.
+        </div>
+        <div class="author-block">
+            <img src="data:image/png;base64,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" alt="ismdevteam logo" class="author-logo">
+            <div class="author-info">
+                <div class="author-name">Made by <a href="https://github.com/ismdevteam" target="_blank" rel="noopener noreferrer">@ismdevteam</a></div>
+                <div class="author-links">
+                    <a href="mailto:support@appism.ru">support@appism.ru</a>
+                    <span class="author-sep">|</span>
+                    <a href="https://github.com/ismdevteam/kimi-sessions-viewer" target="_blank" rel="noopener noreferrer">GitHub</a>
+                </div>
+            </div>
+        </div>
+        <p style="margin-top: 1rem;">✅ That's it! Enjoy exploring your Kimi CLI history.</p>
+    </div>
+</div>
+
+<script>
+    const VERSION = "v1.01";
+
+    // ---------- DOM ----------
+    const dirInput = document.getElementById('dirInput');
+    const filesInput = document.getElementById('filesInput');
+    const globalSearchInput = document.getElementById('globalSearchInput');
+    const statsDiv = document.getElementById('stats');
+    const sessionsList = document.getElementById('sessionsList');
+    const messagesContainer = document.getElementById('messagesContainer');
+    const selectedSessionTitle = document.getElementById('selectedSessionTitle');
+    const prevMsgBtn = document.getElementById('prevMsgBtn');
+    const nextMsgBtn = document.getElementById('nextMsgBtn');
+    const topMsgBtn = document.getElementById('topMsgBtn');
+    const bottomMsgBtn = document.getElementById('bottomMsgBtn');
+    const copyMsgBtn = document.getElementById('copyMsgBtn');
+    const copyAllBtn = document.getElementById('copyAllBtn');
+    const msgCounter = document.getElementById('msgCounter');
+    const chatSearchInput = document.getElementById('chatSearchInput');
+    const chatSearchPrevBtn = document.getElementById('chatSearchPrevBtn');
+    const chatSearchNextBtn = document.getElementById('chatSearchNextBtn');
+    const chatSearchStats = document.getElementById('chatSearchStats');
+    const chatSearchClearBtn = document.getElementById('chatSearchClearBtn');
+    const showSystemToggle = document.getElementById('showSystemToggle');
+    const showToolsToggle = document.getElementById('showToolsToggle');
+    const helpButton = document.getElementById('helpButton');
+    const helpModal = document.getElementById('helpModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+
+    helpButton.addEventListener('click', () => helpModal.classList.add('active'));
+    closeModalBtn.addEventListener('click', () => helpModal.classList.remove('active'));
+    helpModal.addEventListener('click', (e) => { if (e.target === helpModal) helpModal.classList.remove('active'); });
+
+    // ---------- State ----------
+    let allSessions = [];          // parsed session objects
+    let filteredSessions = [];
+    let selectedSessionId = null;
+    let currentMsgIndex = -1;
+    let chatSearchQuery = '';
+    let chatSearchMatches = [];
+    let chatSearchCurrentMatch = -1;
+
+    // ---------- Helpers ----------
+    function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function escapeRegex(s) {
+        return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    function fmtTime(ms) {
+        try { return new Date(ms).toLocaleString(); } catch (e) { return ''; }
+    }
+    function truncate(s, n) {
+        s = String(s || '');
+        return s.length > n ? s.slice(0, n) + ' …' : s;
+    }
+
+    // ---------- Auto-load from same directory (viewer placed inside ~/.kimi-code) ----------
+    function xhrGet(url) {
+        return new Promise((resolve, reject) => {
+            const x = new XMLHttpRequest();
+            x.open('GET', url, true);
+            x.onreadystatechange = () => {
+                if (x.readyState !== 4) return;
+                // file:// XHR: status is 0 on success
+                if (x.status === 0 || (x.status >= 200 && x.status < 300)) {
+                    if (x.responseText !== '' || x.status !== 0) resolve(x.responseText);
+                    else reject(new Error('empty'));
+                } else reject(new Error('status ' + x.status));
+            };
+            x.onerror = () => reject(new Error('network'));
+            try { x.send(); } catch (e) { reject(e); }
+        });
+    }
+
+    async function tryAutoLoadFromOwnDir() {
+        let indexText;
+        try {
+            indexText = await xhrGet('session_index.jsonl');
+        } catch (e) {
+            return false; // not inside ~/.kimi-code — fall back to pickers
+        }
+        if (!indexText || !indexText.trim()) return false;
+        statsDiv.textContent = 'Auto-loading from local folder…';
+        const sessions = {};
+        const indexMap = {};
+        const records = [];
+        for (const line of indexText.split('\n')) {
+            if (!line.trim()) continue;
+            try { records.push(JSON.parse(line)); } catch (e) {}
+        }
+        for (const rec of records) {
+            const dirKey = (rec.sessionDir || '').replace(/\\/g, '/').split('/sessions/')[1];
+            if (!dirKey) continue;
+            indexMap[dirKey] = rec;
+            const base = 'sessions/' + dirKey + '/';
+            let stateText = null, wireText = null;
+            try { stateText = await xhrGet(base + 'state.json'); } catch (e) {}
+            try { wireText = await xhrGet(base + 'agents/main/wire.jsonl'); } catch (e) {}
+            if (wireText) sessions[dirKey] = { stateText, wires: { main: wireText } };
+        }
+        if (!Object.keys(sessions).length) return false;
+        await ingestSessions(sessions, indexMap);
+        return true;
+    }
+
+    // ---------- Persisted storage (IndexedDB): saved file contents + folder handle ----------
+    const DB_NAME = 'KimiViewerDB';
+    const DB_VERSION = 2;
+    const HANDLE_STORE = 'handles';
+    const FILES_STORE = 'files';
+    const dirLabel = document.getElementById('dirLabel');
+    const reloadLastBtn = document.getElementById('reloadLastBtn');
+    let idb = null;
+
+    function initIDB() {
+        return new Promise((resolve) => {
+            try {
+                const req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onerror = () => resolve(null);
+                req.onsuccess = () => resolve(req.result);
+                req.onupgradeneeded = (ev) => {
+                    const d = ev.target.result;
+                    if (!d.objectStoreNames.contains(HANDLE_STORE)) d.createObjectStore(HANDLE_STORE);
+                    if (!d.objectStoreNames.contains(FILES_STORE)) d.createObjectStore(FILES_STORE);
+                };
+            } catch (e) { resolve(null); }
+        });
+    }
+    function idbPut(store, value, key) {
+        if (!idb) return;
+        try {
+            const tx = idb.transaction([store], 'readwrite');
+            tx.objectStore(store).put(value, key);
+        } catch (e) {}
+    }
+    function idbGet(store, key) {
+        return new Promise((resolve) => {
+            if (!idb) return resolve(null);
+            try {
+                const req = idb.transaction([store], 'readonly').objectStore(store).get(key);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+            } catch (e) { resolve(null); }
+        });
+    }
+    const saveHandle = (h) => idbPut(HANDLE_STORE, h, 'lastDir');
+    const loadHandle = () => idbGet(HANDLE_STORE, 'lastDir');
+    const saveFilesSnapshot = (files) => idbPut(FILES_STORE, { savedAt: Date.now(), files }, 'lastLoad');
+    const loadFilesSnapshot = () => idbGet(FILES_STORE, 'lastLoad');
+
+    async function collectFilesFromHandle(dirHandle, prefix, out) {
+        for await (const [name, handle] of dirHandle.entries()) {
+            const rel = prefix ? prefix + '/' + name : name;
+            if (handle.kind === 'file') {
+                if (name === 'session_index.jsonl' || rel.includes('/sessions/')) {
+                    try { out.push({ file: await handle.getFile(), rel }); } catch (e) {}
+                }
+            } else if (handle.kind === 'directory') {
+                if (name === 'sessions' || rel.startsWith('sessions') || rel === '') {
+                    await collectFilesFromHandle(handle, rel, out);
+                }
+            }
+        }
+    }
+
+    async function loadFromDirectoryHandle(dirHandle) {
+        statsDiv.textContent = 'Reading folder…';
+        const collected = [];
+        await collectFilesFromHandle(dirHandle, '', collected);
+        // adapt to the shape loadDirectoryFiles expects
+        const fileObjs = collected.map(c => {
+            const f = c.file;
+            return { name: f.name, size: f.size, text: () => f.text(), webkitRelativePath: '.kimi-code/' + c.rel };
+        });
+        await loadDirectoryFiles(fileObjs);
+    }
+
+    // ---------- Parsing wire.jsonl ----------
+    // Builds a chronological transcript of entries:
+    // { kind: 'user'|'system'|'assistant'|'think'|'tool', text, meta }
+    function parseWireJsonl(text) {
+        const entries = [];
+        const toolCallNames = {};   // toolCallId -> name
+        for (const line of text.split('\n')) {
+            if (!line.trim()) continue;
+            let e;
+            try { e = JSON.parse(line); } catch (err) { continue; }
+            const t = e.type;
+
+            if (t === 'context.append_message') {
+                const m = e.message || {};
+                const origin = (m.origin && m.origin.kind) || 'user';
+                const textParts = [];
+                if (typeof m.content === 'string') textParts.push(m.content);
+                else if (Array.isArray(m.content)) {
+                    for (const c of m.content) {
+                        if (c && c.type === 'text') textParts.push(c.text || '');
+                    }
+                }
+                const txt = textParts.join('\n');
+                if (m.role === 'user') {
+                    if (origin === 'user') entries.push({ kind: 'user', text: txt, time: e.time });
+                    else entries.push({ kind: 'system', text: txt, time: e.time, meta: origin + (m.origin && m.origin.variant ? ':' + m.origin.variant : '') });
+                } else if (m.role === 'assistant') {
+                    // assistant messages also arrive via loop events; only take ones with no loop duplicates
+                    // (append_message assistant entries carry final content; loop parts carry the same text)
+                    // We rely on loop events for assistant text, so skip here unless no content parts exist.
+                    if (txt && !entries.some(x => x.kind === 'assistant' && x.text === txt)) {
+                        entries.push({ kind: 'assistant', text: txt, time: e.time });
+                    }
+                }
+            } else if (t === 'context.append_loop_event') {
+                const ev = e.event || {};
+                if (ev.type === 'content.part') {
+                    const p = ev.part || {};
+                    if (p.type === 'text' && p.text) {
+                        // merge consecutive text parts into one assistant entry per step
+                        const last = entries[entries.length - 1];
+                        if (last && last.kind === 'assistant' && last._stepUuid === ev.stepUuid) last.text += p.text;
+                        else entries.push({ kind: 'assistant', text: p.text, time: e.time, _stepUuid: ev.stepUuid });
+                    } else if (p.type === 'think' && p.think) {
+                        entries.push({ kind: 'think', text: p.think, time: e.time });
+                    }
+                } else if (ev.type === 'tool.call') {
+                    toolCallNames[ev.toolCallId] = ev.name;
+                    let argsStr = '';
+                    try { argsStr = JSON.stringify(ev.args, null, 2); } catch (err) { argsStr = String(ev.args); }
+                    entries.push({ kind: 'tool', toolName: ev.name || 'tool', phase: 'call', text: argsStr, time: e.time, isError: false });
+                } else if (ev.type === 'tool.result') {
+                    const r = ev.result || {};
+                    let out = typeof r.output === 'string' ? r.output : JSON.stringify(r.output || r, null, 2);
+                    if (r.note) out += '\n' + r.note;
+                    entries.push({ kind: 'tool', toolName: toolCallNames[ev.toolCallId] || 'tool', phase: 'result', text: out, time: e.time, isError: !!r.isError });
+                }
+            } else if (t === 'turn.prompt') {
+                // covered by context.append_message user entries; skip to avoid duplicates
+            }
+        }
+        return entries;
+    }
+
+    function visibleEntries(session) {
+        const showSystem = showSystemToggle.checked;
+        const showTools = showToolsToggle.checked;
+        return session.entries.filter(en => {
+            if (en.kind === 'system' || en.kind === 'think') return showSystem;
+            if (en.kind === 'tool') return showTools;
+            return true;
+        });
+    }
+
+    function buildSearchableText(session) {
+        const body = session.entries
+            .filter(en => en.kind === 'user' || en.kind === 'assistant')
+            .map(en => en.text).join(' ');
+        return (session.title + ' ' + session.workDir + ' ' + body).toLowerCase();
+    }
+
+    // ---------- Loading ----------
+    async function loadDirectoryFiles(fileList, skipSave) {
+        // Group files by session directory from their relative paths
+        const sessions = {}; // sessionDirRel -> { stateText, wires: {agentName: text} }
+        const savedFiles = [];
+        let indexText = null;
+        for (const f of fileList) {
+            const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+            if (rel.endsWith('session_index.jsonl')) {
+                indexText = await f.text();
+                savedFiles.push({ rel: 'session_index.jsonl', text: indexText });
+                continue;
+            }
+            const m = rel.match(/sessions\/([^/]+)\/([^/]+)\/(.*)$/);
+            if (!m) continue;
+            const key = m[1] + '/' + m[2];
+            const rest = m[3];
+            if (rest === 'state.json') {
+                const t = await f.text();
+                if (!sessions[key]) sessions[key] = { stateText: null, wires: {} };
+                sessions[key].stateText = t;
+                savedFiles.push({ rel: 'sessions/' + key + '/state.json', text: t });
+            } else {
+                const wm = rest.match(/^agents\/([^/]+)\/wire\.jsonl$/);
+                if (wm) {
+                    const t = await f.text();
+                    if (!sessions[key]) sessions[key] = { stateText: null, wires: {} };
+                    sessions[key].wires[wm[1]] = t;
+                    savedFiles.push({ rel: 'sessions/' + key + '/agents/' + wm[1] + '/wire.jsonl', text: t });
+                }
+            }
+        }
+        if (!skipSave && savedFiles.length) saveFilesSnapshot(savedFiles);
+        const indexMap = {};
+        if (indexText) {
+            for (const line of indexText.split('\n')) {
+                if (!line.trim()) continue;
+                try {
+                    const rec = JSON.parse(line);
+                    const dirKey = (rec.sessionDir || '').replace(/\\/g, '/').split('/sessions/')[1];
+                    if (dirKey) indexMap[dirKey] = rec;
+                } catch (err) {}
+            }
+        }
+        await ingestSessions(sessions, indexMap);
+    }
+
+    async function loadLooseFiles(fileList) {
+        // Manual selection: accept wire.jsonl files directly
+        const sessions = {};
+        for (const f of fileList) {
+            if (!f.name.endsWith('.jsonl') && !f.name.endsWith('.json')) continue;
+            if (f.name === 'wire.jsonl' || f.name.endsWith('wire.jsonl')) {
+                const key = 'loose/' + f.name + '_' + f.size;
+                sessions[key] = { stateText: null, wires: { main: await f.text() } };
+            } else if (f.name === 'session_index.jsonl' || f.name === 'state.json') {
+                // ignored in loose mode (no reliable pairing)
+            } else {
+                const key = 'loose/' + f.name;
+                sessions[key] = { stateText: null, wires: { main: await f.text() } };
+            }
+        }
+        await ingestSessions(sessions, {});
+    }
+
+    async function ingestSessions(sessions, indexMap) {
+        let added = 0, failed = 0;
+        for (const [key, s] of Object.entries(sessions)) {
+            if (!Object.keys(s.wires).length) continue;
+            let state = null;
+            if (s.stateText) { try { state = JSON.parse(s.stateText); } catch (err) {} }
+            // main agent first, then subagents in name order
+            const agentNames = Object.keys(s.wires).sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : a.localeCompare(b)));
+            let entries = [];
+            try {
+                for (const an of agentNames) {
+                    const sub = parseWireJsonl(s.wires[an]);
+                    if (agentNames.length > 1 && an !== 'main') {
+                        entries.push({ kind: 'system', text: '— subagent: ' + an + ' —', time: null, meta: 'subagent' });
+                    }
+                    entries = entries.concat(sub);
+                }
+            } catch (err) { failed++; continue; }
+            if (!entries.length) continue;
+            const idxRec = indexMap[key];
+            const id = (state && state.id) || key;
+            const title = (state && state.title) || firstUserText(entries) || 'Untitled session';
+            const createdAt = (state && state.createdAt) || (idxRec && idxRec.createdAt) || null;
+            const updatedAt = (state && state.updatedAt) || createdAt;
+            const workDir = (state && state.cwd) || (idxRec && idxRec.workDir) || '';
+            const session = {
+                id, title, workDir,
+                date: updatedAt ? fmtTime(updatedAt) : '',
+                sortKey: updatedAt || 0,
+                entries,
+                model: null
+            };
+            session.searchText = buildSearchableText(session);
+            session.preview = buildPreview(session);
+            allSessions.push(session);
+            added++;
+        }
+        allSessions.sort((a, b) => b.sortKey - a.sortKey);
+        applyGlobalFilter();
+        statsDiv.textContent = `${allSessions.length} sessions loaded` + (failed ? ` (${failed} failed)` : '');
+        handleUrlParamsOnLoad();
+    }
+
+    function firstUserText(entries) {
+        const u = entries.find(e => e.kind === 'user' && e.text.trim());
+        return u ? truncate(u.text.replace(/\s+/g, ' ').trim(), 60) : '';
+    }
+    function buildPreview(session) {
+        const vis = session.entries.filter(e => e.kind === 'user' || e.kind === 'assistant');
+        if (!vis.length) return 'No messages';
+        return truncate(vis[vis.length - 1].text.replace(/\s+/g, ' ').trim(), 90);
+    }
+
+    // ---------- Session list ----------
+    function applyGlobalFilter() {
+        const q = globalSearchInput.value.trim().toLowerCase();
+        filteredSessions = q
+            ? allSessions.filter(s => s.searchText.includes(q))
+            : [...allSessions];
+        renderSessionList();
+    }
+
+    function renderSessionList() {
+        if (!filteredSessions.length) {
+            sessionsList.innerHTML = '<div class="empty-state">No sessions' + (globalSearchInput.value ? ' match the search.' : ' loaded yet.') + '</div>';
+            return;
+        }
+        sessionsList.innerHTML = filteredSessions.map((s, i) => `
+            <div class="session-item ${s.id === selectedSessionId ? 'active' : ''}" data-session-id="${escapeHtml(s.id)}">
+                <div class="session-index">${i + 1}</div>
+                <div class="session-info">
+                    <div class="session-title">${escapeHtml(s.title)}</div>
+                    <div class="session-preview">${escapeHtml(s.preview)}</div>
+                    <div class="session-date">${escapeHtml(s.date)}</div>
+                    <div class="session-workdir">${escapeHtml(s.workDir)}</div>
+                </div>
+            </div>
+        `).join('');
+        sessionsList.querySelectorAll('.session-item').forEach(el => {
+            el.addEventListener('click', () => selectSession(el.getAttribute('data-session-id')));
+        });
+    }
+
+    function selectSession(id, targetMsgIdx = null) {
+        selectedSessionId = id;
+        chatSearchMatches = [];
+        chatSearchCurrentMatch = -1;
+        chatSearchInput.value = '';
+        updateChatSearchStats();
+        const s = allSessions.find(x => x.id === id);
+        selectedSessionTitle.textContent = s ? s.title : '';
+        renderSessionList();
+        renderMessages();
+        const entries = s ? visibleEntries(s) : [];
+        if (targetMsgIdx !== null && targetMsgIdx >= 0 && targetMsgIdx < entries.length) {
+            currentMsgIndex = targetMsgIdx;
+        } else if (entries.length) {
+            currentMsgIndex = 0;
+        } else {
+            currentMsgIndex = -1;
+        }
+        if (entries.length && currentMsgIndex >= 0) {
+            const msgEl = messagesContainer.querySelector(`.message[data-msg-idx="${currentMsgIndex}"]`);
+            if (msgEl) {
+                msgEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                msgEl.classList.add('highlight');
+                setTimeout(() => msgEl.classList.remove('highlight'), 600);
+            }
+        }
+        updateNavButtons();
+        updateUrlWithParams(selectedSessionId, currentMsgIndex);
+    }
+
+    // ---------- Message rendering ----------
+    function highlightText(escapedText, msgIdx, currentMatchInfo) {
+        if (!chatSearchQuery || chatSearchQuery.length < 3) return escapedText;
+        // operate on escaped text; search query is matched against raw text indices,
+        // so do a simpler approach: highlight in raw, escape segments
+        return escapedText; // placeholder, replaced below
+    }
+
+    function renderWithSearch(rawText, msgIdx) {
+        if (!chatSearchQuery || chatSearchQuery.length < 3) return escapeHtml(rawText);
+        const regex = new RegExp(escapeRegex(chatSearchQuery), 'g');
+        let result = '', currentPos = 0, match;
+        const currentMatchInfo = chatSearchCurrentMatch >= 0 ? chatSearchMatches[chatSearchCurrentMatch] : null;
+        while ((match = regex.exec(rawText)) !== null) {
+            result += escapeHtml(rawText.substring(currentPos, match.index));
+            const isCurrent = currentMatchInfo && currentMatchInfo.msgKey === msgIdx && currentMatchInfo.startIndex === match.index;
+            result += `<span class="search-highlight${isCurrent ? ' current' : ''}">${escapeHtml(match[0])}</span>`;
+            currentPos = match.index + match[0].length;
+            if (match[0].length === 0) regex.lastIndex++;
+        }
+        result += escapeHtml(rawText.substring(currentPos));
+        return result;
+    }
+
+    function renderMessages() {
+        const s = allSessions.find(x => x.id === selectedSessionId);
+        if (!s) {
+            messagesContainer.innerHTML = '<div class="empty-state">Select a session.</div>';
+            updateNavButtons();
+            return;
+        }
+        const entries = visibleEntries(s);
+        if (!entries.length) {
+            messagesContainer.innerHTML = '<div class="empty-state">💬 No visible entries (try enabling "show system" / "show tools").</div>';
+            updateNavButtons();
+            return;
+        }
+        const html = entries.map((en, idx) => {
+            const num = idx + 1;
+            if (en.kind === 'user' || en.kind === 'assistant' || en.kind === 'system') {
+                const roleLabel = en.kind === 'user' ? 'You' : en.kind === 'assistant' ? 'Kimi' : ('System' + (en.meta ? ' · ' + en.meta : ''));
+                const cls = en.kind === 'user' ? 'user' : en.kind === 'assistant' ? 'assistant' : 'system-ish';
+                const body = renderWithSearch(en.text, idx).replace(/\n/g, '<br>');
+                const timeStr = en.time ? fmtTime(en.time) : '';
+                return `
+                    <div class="message ${cls}" data-msg-idx="${idx}">
+                        <div class="message-role" data-msg-num="${num}" title="${escapeHtml(timeStr)}">#${num} ${roleLabel}</div>
+                        <div class="message-content">${body}</div>
+                    </div>`;
+            }
+            if (en.kind === 'think') {
+                return `
+                    <div class="message assistant" data-msg-idx="${idx}">
+                        <details class="think-block">
+                            <summary>💭 #${num} thinking (click to expand)</summary>
+                            <div class="block-body">${renderWithSearch(en.text, idx)}</div>
+                        </details>
+                    </div>`;
+            }
+            if (en.kind === 'tool') {
+                const label = en.phase === 'call' ? '→ call' : '← result';
+                return `
+                    <div class="message assistant" data-msg-idx="${idx}">
+                        <details class="tool-block ${en.isError ? 'error' : ''}">
+                            <summary>🔧 #${num} <span class="tool-name">${escapeHtml(en.toolName)}</span> ${label}${en.isError ? ' (error)' : ''} — ${escapeHtml(truncate(en.text.replace(/\s+/g, ' '), 80))}</summary>
+                            <div class="block-body">${renderWithSearch(en.text, idx)}</div>
+                        </details>
+                    </div>`;
+            }
+            return '';
+        }).join('');
+        messagesContainer.innerHTML = html;
+        messagesContainer.querySelectorAll('.message-role').forEach(el => {
+            el.addEventListener('click', () => {
+                const idx = parseInt(el.getAttribute('data-msg-num'), 10) - 1;
+                jumpToMessage(idx);
+            });
+        });
+        updateNavButtons();
+    }
+
+    function jumpToMessage(idx) {
+        const s = allSessions.find(x => x.id === selectedSessionId);
+        if (!s) return;
+        const entries = visibleEntries(s);
+        if (idx < 0 || idx >= entries.length) return;
+        currentMsgIndex = idx;
+        const msgEl = messagesContainer.querySelector(`.message[data-msg-idx="${idx}"]`);
+        if (msgEl) {
+            msgEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            msgEl.classList.add('highlight');
+            setTimeout(() => msgEl.classList.remove('highlight'), 600);
+        }
+        updateNavButtons();
+        updateUrlWithParams(selectedSessionId, currentMsgIndex);
+    }
+
+    function updateNavButtons() {
+        const s = allSessions.find(x => x.id === selectedSessionId);
+        const n = s ? visibleEntries(s).length : 0;
+        if (currentMsgIndex < 0 && n > 0) currentMsgIndex = 0;
+        if (currentMsgIndex >= n) currentMsgIndex = Math.max(0, n - 1);
+        msgCounter.textContent = n ? `${currentMsgIndex + 1}/${n}` : '-/-';
+        prevMsgBtn.disabled = !n || currentMsgIndex <= 0;
+        nextMsgBtn.disabled = !n || currentMsgIndex >= n - 1;
+        copyMsgBtn.disabled = !n;
+        copyAllBtn.disabled = !n;
+        topMsgBtn.disabled = !n;
+        bottomMsgBtn.disabled = !n;
+    }
+
+    // ---------- Bookmarkable URLs ----------
+    function updateUrlWithParams(sessionId, msgIndex) {
+        const url = new URL(window.location);
+        if (sessionId) {
+            url.searchParams.set('session', sessionId);
+        } else {
+            url.searchParams.delete('session');
+        }
+        if (msgIndex !== undefined && msgIndex >= 0) {
+            url.searchParams.set('message', msgIndex + 1);
+        } else {
+            url.searchParams.delete('message');
+        }
+        window.history.replaceState({}, '', url);
+    }
+
+    function handleUrlParamsOnLoad() {
+        if (!allSessions.length) return;
+        const params = new URLSearchParams(window.location.search);
+        const sessionId = params.get('session');
+        if (!sessionId) return;
+        const s = allSessions.find(x => String(x.id) === sessionId);
+        if (!s) return;
+        const msgParam = params.get('message');
+        let targetMsgIdx = null;
+        if (msgParam) {
+            const msgNum = parseInt(msgParam, 10);
+            if (!isNaN(msgNum) && msgNum >= 1) targetMsgIdx = msgNum - 1;
+        }
+        selectSession(s.id, targetMsgIdx);
+    }
+
+    // ---------- In-chat search ----------
+    function updateChatSearchStats() {
+        const total = chatSearchMatches.length;
+        const current = chatSearchCurrentMatch >= 0 ? chatSearchCurrentMatch + 1 : 0;
+        chatSearchStats.textContent = `${current}/${total}`;
+        chatSearchPrevBtn.disabled = total === 0 || chatSearchCurrentMatch <= 0;
+        chatSearchNextBtn.disabled = total === 0 || chatSearchCurrentMatch >= total - 1;
+    }
+
+    function performChatSearch() {
+        const q = chatSearchInput.value;
+        chatSearchMatches = [];
+        chatSearchCurrentMatch = -1;
+        if (q.length < 3) {
+            if (q.length > 0) chatSearchStats.textContent = 'min 3 chars';
+            else updateChatSearchStats();
+            chatSearchQuery = '';
+            renderMessages();
+            return;
+        }
+        chatSearchQuery = q;
+        const s = allSessions.find(x => x.id === selectedSessionId);
+        if (s) {
+            const entries = visibleEntries(s);
+            entries.forEach((en, idx) => {
+                let pos = 0;
+                while ((pos = en.text.indexOf(q, pos)) !== -1) {
+                    chatSearchMatches.push({ msgKey: idx, startIndex: pos });
+                    pos += q.length;
+                }
+            });
+        }
+        if (chatSearchMatches.length) chatSearchCurrentMatch = 0;
+        updateChatSearchStats();
+        renderMessages();
+        if (chatSearchMatches.length) gotoMatch(0);
+    }
+
+    function gotoMatch(i) {
+        if (i < 0 || i >= chatSearchMatches.length) return;
+        chatSearchCurrentMatch = i;
+        const m = chatSearchMatches[i];
+        updateChatSearchStats();
+        renderMessages();
+        setTimeout(() => {
+            const msgEl = messagesContainer.querySelector(`.message[data-msg-idx="${m.msgKey}"]`);
+            if (msgEl) {
+                msgEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                msgEl.classList.add('highlight');
+                setTimeout(() => msgEl.classList.remove('highlight'), 600);
+            }
+            currentMsgIndex = m.msgKey;
+            updateNavButtons();
+            updateUrlWithParams(selectedSessionId, currentMsgIndex);
+        }, 30);
+    }
+
+    // ---------- Copy ----------
+    function copyText(text, btn, doneLabel) {
+        navigator.clipboard.writeText(text).then(() => {
+            const orig = btn.innerHTML;
+            btn.innerHTML = doneLabel;
+            setTimeout(() => { btn.innerHTML = orig; }, 1500);
+        }).catch(() => alert('Failed to copy.'));
+    }
+
+    // ---------- Events ----------
+    dirLabel.addEventListener('click', async (e) => {
+        if (window.showDirectoryPicker) {
+            e.preventDefault();
+            try {
+                const handle = await window.showDirectoryPicker({ id: 'kimi-code-dir' });
+                saveHandle(handle);
+                await loadFromDirectoryHandle(handle);
+            } catch (err) { /* user cancelled */ }
+        }
+        // else: fall through to the hidden webkitdirectory input
+    });
+    dirInput.addEventListener('change', () => { if (dirInput.files.length) loadDirectoryFiles(dirInput.files); });
+
+    reloadLastBtn.addEventListener('click', async () => {
+        const handle = await loadHandle();
+        if (!handle) { reloadLastBtn.style.display = 'none'; return; }
+        try {
+            const perm = await handle.requestPermission({ mode: 'read' });
+            if (perm === 'granted') {
+                reloadLastBtn.style.display = 'none';
+                await loadFromDirectoryHandle(handle);
+            }
+        } catch (err) {
+            reloadLastBtn.style.display = 'none';
+        }
+    });
+    filesInput.addEventListener('change', () => { if (filesInput.files.length) loadLooseFiles(filesInput.files); });
+
+    let globalSearchTimer = null;
+    globalSearchInput.addEventListener('input', () => {
+        clearTimeout(globalSearchTimer);
+        globalSearchTimer = setTimeout(applyGlobalFilter, 200);
+    });
+
+    showSystemToggle.addEventListener('change', () => { renderMessages(); });
+    showToolsToggle.addEventListener('change', () => { renderMessages(); });
+
+    prevMsgBtn.addEventListener('click', () => jumpToMessage(currentMsgIndex - 1));
+    nextMsgBtn.addEventListener('click', () => jumpToMessage(currentMsgIndex + 1));
+    topMsgBtn.addEventListener('click', () => jumpToMessage(0));
+    bottomMsgBtn.addEventListener('click', () => {
+        const s = allSessions.find(x => x.id === selectedSessionId);
+        if (s) jumpToMessage(visibleEntries(s).length - 1);
+    });
+
+    copyMsgBtn.addEventListener('click', () => {
+        const s = allSessions.find(x => x.id === selectedSessionId);
+        if (!s) return;
+        const entries = visibleEntries(s);
+        const en = entries[currentMsgIndex];
+        if (!en) return;
+        const roleLabel = en.kind === 'user' ? 'You' : en.kind === 'assistant' ? 'Kimi' : en.kind;
+        copyText(`[${roleLabel}]\n${en.text}`, copyMsgBtn, '✓ Copied!');
+    });
+
+    copyAllBtn.addEventListener('click', () => {
+        const s = allSessions.find(x => x.id === selectedSessionId);
+        if (!s) return;
+        const entries = visibleEntries(s);
+        let full = '';
+        entries.forEach((en, idx) => {
+            const roleLabel = en.kind === 'user' ? 'You' : en.kind === 'assistant' ? 'Kimi' : en.kind === 'think' ? 'Thinking' : en.kind === 'tool' ? `${en.toolName} (${en.phase})` : 'System';
+            full += `[#${idx + 1} ${roleLabel}]\n${en.text}\n\n`;
+        });
+        copyText(full.trim(), copyAllBtn, '✓ Copied All!');
+    });
+
+    let chatSearchTimer = null;
+    chatSearchInput.addEventListener('input', () => {
+        clearTimeout(chatSearchTimer);
+        chatSearchTimer = setTimeout(performChatSearch, 250);
+    });
+    chatSearchPrevBtn.addEventListener('click', () => gotoMatch(chatSearchCurrentMatch - 1));
+    chatSearchNextBtn.addEventListener('click', () => gotoMatch(chatSearchCurrentMatch + 1));
+    chatSearchClearBtn.addEventListener('click', () => {
+        chatSearchInput.value = '';
+        chatSearchQuery = '';
+        chatSearchMatches = [];
+        chatSearchCurrentMatch = -1;
+        updateChatSearchStats();
+        renderMessages();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.key === 'ArrowUp') { e.preventDefault(); jumpToMessage(currentMsgIndex - 1); }
+        if (e.key === 'ArrowDown') { e.preventDefault(); jumpToMessage(currentMsgIndex + 1); }
+    });
+
+    // ---------- Startup: auto-load, then restore last load ----------
+    async function restoreFromSnapshot() {
+        const snap = await loadFilesSnapshot();
+        if (!snap || !snap.files || !snap.files.length) return false;
+        const fileObjs = snap.files.map(sf => ({
+            name: sf.rel.split('/').pop(),
+            webkitRelativePath: '.kimi-code/' + sf.rel,
+            text: () => Promise.resolve(sf.text)
+        }));
+        await loadDirectoryFiles(fileObjs, true);
+        const when = snap.savedAt ? new Date(snap.savedAt).toLocaleString() : '';
+        statsDiv.textContent += ` (restored, saved ${when})`;
+        return true;
+    }
+
+    (async () => {
+        idb = await initIDB();
+        // 1) If this HTML sits inside ~/.kimi-code, load everything via relative paths — zero clicks.
+        if (await tryAutoLoadFromOwnDir()) return;
+        // 2) Restore the last loaded files from IndexedDB (works in Firefox, like the DeepSeek viewer).
+        if (await restoreFromSnapshot()) return;
+        // 3) Chromium: restore remembered folder handle.
+        if (!idb || !window.showDirectoryPicker) return;
+        const handle = await loadHandle();
+        if (!handle) return;
+        try {
+            const perm = await handle.queryPermission({ mode: 'read' });
+            if (perm === 'granted') {
+                await loadFromDirectoryHandle(handle);
+            } else {
+                // permission needs a user gesture — offer a one-click reload
+                reloadLastBtn.style.display = '';
+                reloadLastBtn.textContent = '🔁 Reload ' + (handle.name || 'last folder');
+            }
+        } catch (err) { /* handle no longer valid */ }
+    })();
+</script>
+</body>
+</html>
